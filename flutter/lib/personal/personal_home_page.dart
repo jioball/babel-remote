@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
@@ -135,7 +134,7 @@ class _PersonalHomePageState extends State<PersonalHomePage>
                                 Expanded(
                                   child: _QuickAction(
                                     palette: palette,
-                                    icon: CupertinoIcons.folder_fill,
+                                    icon: Icons.folder_rounded,
                                     title: 'Files',
                                     subtitle: 'Send or fetch\nfrom Babel',
                                     onTap: _openFiles,
@@ -410,7 +409,7 @@ class _TopBar extends StatelessWidget {
                 width: 46,
                 height: 46,
                 child: Icon(
-                  CupertinoIcons.gear_alt,
+                  Icons.settings_rounded,
                   color: palette.text,
                   size: 21,
                 ),
@@ -575,7 +574,7 @@ class _ConnectCard extends StatelessWidget {
                     ),
                     const Spacer(),
                     const Icon(
-                      CupertinoIcons.lock_shield_fill,
+                      Icons.shield_rounded,
                       color: warmAccent,
                       size: 22,
                     ),
@@ -616,7 +615,7 @@ class _ConnectCard extends StatelessWidget {
                               const Padding(
                                 padding: EdgeInsets.only(top: 2.5),
                                 child: Icon(
-                                  CupertinoIcons.link,
+                                  Icons.link_rounded,
                                   color: Color(0xFF8FA4AD),
                                   size: 13,
                                 ),
@@ -687,7 +686,7 @@ class _ConnectCard extends StatelessWidget {
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
-                                  CupertinoIcons.arrow_up_right,
+                                  Icons.arrow_forward_rounded,
                                   color: warmAccent,
                                   size: 19,
                                 ),
@@ -707,8 +706,8 @@ class _ConnectCard extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 1.5),
                       child: Icon(
                         passwordSaved
-                            ? CupertinoIcons.check_mark_circled_solid
-                            : CupertinoIcons.lock,
+                            ? Icons.check_circle_rounded
+                            : Icons.lock_rounded,
                         color: passwordSaved ? mint : const Color(0xFF9CB0B8),
                         size: 14,
                       ),
@@ -1026,7 +1025,7 @@ class _SetupCard extends StatelessWidget {
           const SizedBox(height: 5),
           _SetupRow(
             palette: palette,
-            icon: CupertinoIcons.lock_shield_fill,
+            icon: Icons.shield_rounded,
             title: 'Private route',
             subtitle: 'Tailscale direct to $kPersonalHostName',
             done: true,
@@ -1034,8 +1033,8 @@ class _SetupCard extends StatelessWidget {
           _SetupRow(
             palette: palette,
             icon: passwordSaved
-                ? CupertinoIcons.check_mark_circled_solid
-                : CupertinoIcons.lock_open_fill,
+                ? Icons.check_circle_rounded
+                : Icons.lock_open_rounded,
             title: 'Password',
             subtitle: passwordSaved
                 ? 'Remembered on this iPhone'
