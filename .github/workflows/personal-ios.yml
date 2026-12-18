@@ -75,7 +75,9 @@ jobs:
   ios:
     name: Build unsigned iOS IPA
     needs: bridge
-    runs-on: macos-latest
+    # macos-latest can sit behind a long availability queue; macos-15 is the
+    # image the sibling DSHPhone iOS builds already use successfully.
+    runs-on: macos-15
     timeout-minutes: 75
     steps:
       - name: Install native build tools
