@@ -132,7 +132,12 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       forceRelay: widget.forceRelay,
     );
     if (isIOS) {
-      unawaited(applyPersonalDefaultsIfNeeded(sessionId, widget.id));
+      unawaited(applyPersonalDefaultsIfNeeded(sessionId, widget.id)
+          .then((applied) async {
+        if (!applied || !mounted) return;
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+        if (mounted) unawaited(gFFI.canvasModel.updateViewStyle());
+      }));
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: []);

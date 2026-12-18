@@ -127,7 +127,12 @@ jobs:
       - name: Patch Flutter dropdown filter
         run: |
           cd "$(dirname "$(dirname "$(which flutter)")")"
-          git apply "${GITHUB_WORKSPACE}/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
+          PATCH="${GITHUB_WORKSPACE}/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
+          if git apply --reverse --check "$PATCH" 2>/dev/null; then
+            echo "Flutter dropdown filter patch is already present in the cached SDK."
+          else
+            git apply "$PATCH"
+          fi
       - name: Set up vcpkg
         uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2
         with:
