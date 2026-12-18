@@ -25,7 +25,19 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
-          submodules: recursive
+      - name: Fetch the hbb_common submodule (retry transient GitHub failures)
+        shell: bash
+        run: |
+          for attempt in 1 2 3 4; do
+            if git submodule update --init --recursive --depth 1; then
+              exit 0
+            fi
+            echo "submodule fetch attempt ${attempt} failed; retrying in $((attempt * 10))s"
+            git submodule deinit -f libs/hbb_common >/dev/null 2>&1 || true
+            rm -rf libs/hbb_common
+            sleep $((attempt * 10))
+          done
+          exit 1
       - name: Install prerequisites
         run: |
           sudo apt-get update -y
@@ -54,12 +66,20 @@ jobs:
           git apply .github/patches/flutter_3.22_bridge_pubspec.lock.diff
           pushd flutter && flutter pub get --enforce-lockfile && popd
       - name: Generate bridge sources
+        shell: bash
         run: |
-          ~/.cargo/bin/flutter_rust_bridge_codegen \
-            --rust-input ./src/flutter_ffi.rs \
-            --dart-output ./flutter/lib/generated_bridge.dart \
-            --c-output ./flutter/macos/Runner/bridge_generated.h
-          cp ./flutter/macos/Runner/bridge_generated.h ./flutter/ios/Runner/bridge_generated.h
+          for attempt in 1 2 3 4; do
+            if ~/.cargo/bin/flutter_rust_bridge_codegen \
+              --rust-input ./src/flutter_ffi.rs \
+              --dart-output ./flutter/lib/generated_bridge.dart \
+              --c-output ./flutter/macos/Runner/bridge_generated.h; then
+              cp ./flutter/macos/Runner/bridge_generated.h ./flutter/ios/Runner/bridge_generated.h
+              exit 0
+            fi
+            echo "bridge codegen attempt ${attempt} failed; retrying in $((attempt * 12))s"
+            sleep $((attempt * 12))
+          done
+          exit 1
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: bridge-artifact
@@ -85,7 +105,19 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
-          submodules: recursive
+      - name: Fetch the hbb_common submodule (retry transient GitHub failures)
+        shell: bash
+        run: |
+          for attempt in 1 2 3 4; do
+            if git submodule update --init --recursive --depth 1; then
+              exit 0
+            fi
+            echo "submodule fetch attempt ${attempt} failed; retrying in $((attempt * 10))s"
+            git submodule deinit -f libs/hbb_common >/dev/null 2>&1 || true
+            rm -rf libs/hbb_common
+            sleep $((attempt * 10))
+          done
+          exit 1
       - name: Install Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
@@ -118,8 +150,16 @@ jobs:
           name: bridge-artifact
           path: ./
       - name: Compile RustDesk core for iOS
+        shell: bash
         run: |
-          cargo build --locked --features flutter,hwcodec --release --target aarch64-apple-ios --lib
+          for attempt in 1 2 3; do
+            if cargo build --locked --features flutter,hwcodec --release --target aarch64-apple-ios --lib; then
+              exit 0
+            fi
+            echo "cargo build attempt ${attempt} failed; retrying in $((attempt * 15))s"
+            sleep $((attempt * 15))
+          done
+          exit 1
       - name: Resolve Flutter packages
         working-directory: flutter
         run: flutter pub get --enforce-lockfile
