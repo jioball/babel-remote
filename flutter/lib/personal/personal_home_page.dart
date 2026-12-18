@@ -82,10 +82,16 @@ class _PersonalHomePageState extends State<PersonalHomePage>
   @override
   Widget build(BuildContext context) {
     final palette = _Palette.of(context);
+    final baseOverlay = palette.brightness == Brightness.dark
+        ? SystemUiOverlayStyle.light
+        : SystemUiOverlayStyle.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(
+      value: baseOverlay.copyWith(
         statusBarColor: Colors.transparent,
         systemNavigationBarColor: palette.bg,
+        systemNavigationBarIconBrightness: palette.brightness == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark,
       ),
       child: Scaffold(
         backgroundColor: palette.bg,
