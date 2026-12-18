@@ -1406,6 +1406,8 @@ class FfiModel with ChangeNotifier {
       final optLocal = bind.mainGetLocalOption(key: kOptionTouchMode);
       if (optLocal != '') {
         _touchMode = optLocal == 'Y';
+      } else if (isIOS) {
+        _touchMode = true;
       } else {
         final optSession = await bind.sessionGetOption(
             sessionId: sessionId, arg: kOptionTouchMode);
@@ -1901,8 +1903,10 @@ class VirtualMouseMode with ChangeNotifier {
   }
 
   void loadOptions() {
-    _showVirtualMouse =
-        bind.mainGetLocalOption(key: kOptionShowVirtualMouse) == 'Y';
+    final savedVirtualMouse =
+        bind.mainGetLocalOption(key: kOptionShowVirtualMouse);
+    _showVirtualMouse = savedVirtualMouse == 'Y' ||
+        (isIOS && savedVirtualMouse.isEmpty);
     _virtualMouseScale = double.tryParse(
             bind.mainGetLocalOption(key: kOptionVirtualMouseScale)) ??
         1.0;

@@ -7,6 +7,7 @@ import '../../common.dart';
 import '../../common/widgets/chat_page.dart';
 import '../../models/platform_model.dart';
 import '../../models/state_model.dart';
+import '../../personal/personal_home_page.dart';
 import 'connection_page.dart';
 
 abstract class PageShape extends Widget {
@@ -61,6 +62,9 @@ class HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    if (isIOS) {
+      return const PersonalHomePage();
+    }
     return WillPopScope(
         onWillPop: () async {
           if (_selectedIndex != 0) {

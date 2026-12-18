@@ -96,10 +96,10 @@ class _GestureHelpState extends State<GestureHelp> {
                     children: [
                       ToggleSwitch(
                         initialLabelIndex: _selectedIndex,
-                        activeFgColor: Colors.white,
-                        inactiveFgColor: Colors.white60,
-                        activeBgColor: [MyTheme.accent],
-                        inactiveBgColor: Theme.of(context).hintColor,
+                        activeFgColor: const Color(0xFF1A1208),
+                        inactiveFgColor: const Color(0xFFF4EFE6),
+                        activeBgColor: const [Color(0xFFF4B561)],
+                        inactiveBgColor: const Color(0xFF20323C),
                         totalSwitches: 2,
                         minWidth: 150,
                         fontSize: 15,
@@ -360,8 +360,8 @@ class GestureInfo extends StatelessWidget {
   final IconData icon;
   final double width;
 
-  final iconSize = 35.0;
-  final iconColor = MyTheme.accent;
+  final iconSize = 34.0;
+  final iconColor = const Color(0xFFF4B561);
 
   @override
   Widget build(BuildContext context) {
@@ -377,14 +377,19 @@ class GestureInfo extends StatelessWidget {
             SizedBox(height: 6),
             Text(fromText,
                 textAlign: TextAlign.center,
-                style:
-                    TextStyle(fontSize: 9, color: Theme.of(context).hintColor)),
-            SizedBox(height: 3),
+                style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    height: 1.25,
+                    color: const Color(0xFF9CB0B8))),
+            SizedBox(height: 2),
             Text(toText,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).textTheme.bodySmall?.color))
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    height: 1.25,
+                    color: const Color(0xFFF4EFE6)))
           ],
         ));
   }
