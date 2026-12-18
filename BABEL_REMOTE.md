@@ -131,9 +131,44 @@ RustDesk iOS is client-only, so "PC controls iPhone using this fork" is not prov
 
 ## Known limits / work still open
 
-- End-to-end device compile/install/connect must be confirmed from the tagged CI run; this file is updated
-  with evidence once that happens.
+- The final source build is `974c93a` (tag `personal-v0.1.0`); see the verification record below for what
+  was proven on the preview artifact vs. what waits on that rebuild.
 - The `Field guide` copy is English-only and informal; RustDesk's upstream translation strings are untouched.
-- A one-time defaults reset is not exposed as a button. Clear local option `babel-remote-defaults-v1` (or
+- A one-time defaults reset is not exposed as a button. Clear local option `babel-remote-defaults-v2` (or
   adjust in RustDesk's session options) to let the profile apply again.
 - App icon replacement is a full-bleed raster; no Icon Composer layered icon/tinted variants.
+
+## Verification record (2026-12-18)
+
+This is real-device evidence, not just a green compile:
+
+- CI run **50372482053** (source `3127b64`) completed both jobs on macOS arm64 and produced
+  `BabelRemote-unsigned.ipa` (27,072,689 bytes), 21/21 Mach-O images FairPlay-free (`cryptid=0`), no main
+  `_CodeSignature`, display name **Babel Remote**.
+- The first build still had upstream's `com.carriez.flutterHbb` in Info.plist because
+  `Runner.xcodeproj/project.pbxproj` had not been staged into the snapshot commit. Fixed in `371d65a`;
+  source hash then confirmed. A second on-device finding: `CupertinoIcons` glyphs were missing (`?` boxes)
+  because `cupertino_icons` was not a dependency. Source now uses bundled Material rounded glyphs only.
+- For immediate testing, the successful artifact was patched **in-package only** (no executable/Dart code
+  changed): Info.plist bundle id → `com.samuel.babelremote`; MIT `cupertino_icons 1.0.8` font + manifest
+  entry + LICENSE included. Published as `personal-v0.1.0-preview` asset; SHA-256
+  `D4BE29F5BBCB76239E3456FB4F44A47E7DF0A78D9CF516891D87A2471E9894AC` (27,297,399 bytes).
+- Installed into LiveContainer on `DeathstarXVI`; LC metadata reports guest bundle id
+  `com.samuel.babelremote` and data container `B2E6988D-48A0-4B05-804F-6454E95A80FD`.
+- On-device fixed launcher captured read-only at `artifacts/babel-remote-home-fixed.png` (icons all render).
+- First real connection succeeded with the saved permanent password. Guest config pulled over USB then
+  showed: saved password blob present (not reproduced); `show-remote-cursor=true`, `show-my-cursor=true`,
+  `view_style=adaptive`, `image_quality=balanced`, `trackpad-speed=140`, `custom-fps=60`.
+- Returned to launcher: button is **Connect to Babel**, copy says **Password saved on this iPhone. One tap
+  from now.**, Password checklist is green. Captured at `artifacts/babel-remote-remembered.png`.
+- Owner tapped **Connect to Babel** once; desktop connected with **no password prompt**, stayed open, and
+  owner exited normally. One-tap reconnect is confirmed.
+- On-device config also revealed `touch-mode='N'` was written by RustDesk startup before our fallback read
+  it. Source `974c93a` changes the one-time profile to v2: it explicitly writes local `touch-mode='Y'` and
+  `show-virtual-mouse='Y'` before the session handshake, and applies the adaptive view style live.
+  This final rebuild is the remaining device check. (The preview's saved data should survive a LiveContainer
+  Replace, so the v2 profile should apply on its first connection after updating.)
+- GitHub-hosted runner connectivity to GitHub was intermittent during rebuild attempts (connection refused /
+  TLS EOF cloning submodules and cargo git deps, plus a cached-SDK double-patch error). CI now retries
+  submodule fetches and bridge codegen/cargo, and applies the Flutter SDK patch idempotently. The preview
+  remains usable throughout; final CI run is `50384527114`.
