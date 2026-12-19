@@ -825,7 +825,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
         ],
       ),
     );
-    if (confirmed == true && mounted) clientClose(sessionId, gFFI);
+    // The warm confirmation above already replaced RustDesk's stock
+    // clientClose() prompt; calling it here would ask a second time.
+    if (confirmed == true && mounted) closeConnection();
   }
 
   Future<void> _fitWidth() async {
