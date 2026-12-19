@@ -131,14 +131,14 @@ RustDesk iOS is client-only, so "PC controls iPhone using this fork" is not prov
 
 ## Known limits / work still open
 
-- The final source build is `974c93a` (tag `personal-v0.1.0`); see the verification record below for what
-  was proven on the preview artifact vs. what waits on that rebuild.
+- The final source build `974c93a` (tag/release `personal-v0.1.0`) is compiled, installed and live-tested on
+  the iPhone; see the verification record below.
 - The `Field guide` copy is English-only and informal; RustDesk's upstream translation strings are untouched.
 - A one-time defaults reset is not exposed as a button. Clear local option `babel-remote-defaults-v2` (or
   adjust in RustDesk's session options) to let the profile apply again.
 - App icon replacement is a full-bleed raster; no Icon Composer layered icon/tinted variants.
 
-## Verification record (2026-12-18)
+## Verification record (2026-12-18 – 19)
 
 This is real-device evidence, not just a green compile:
 
@@ -166,9 +166,32 @@ This is real-device evidence, not just a green compile:
 - On-device config also revealed `touch-mode='N'` was written by RustDesk startup before our fallback read
   it. Source `974c93a` changes the one-time profile to v2: it explicitly writes local `touch-mode='Y'` and
   `show-virtual-mouse='Y'` before the session handshake, and applies the adaptive view style live.
-  This final rebuild is the remaining device check. (The preview's saved data should survive a LiveContainer
-  Replace, so the v2 profile should apply on its first connection after updating.)
 - GitHub-hosted runner connectivity to GitHub was intermittent during rebuild attempts (connection refused /
   TLS EOF cloning submodules and cargo git deps, plus a cached-SDK double-patch error). CI now retries
-  submodule fetches and bridge codegen/cargo, and applies the Flutter SDK patch idempotently. The preview
-  remains usable throughout; final CI run is `50384527114`.
+  submodule fetches and bridge codegen/cargo, and applies the Flutter SDK patch idempotently.
+- **Final CI build:** run **50384527114** at `974c93a` completed **success** (bridge generation, macOS arm64
+  Rust + Flutter build, upload and automatic GitHub release). Asset `BabelRemote-unsigned.ipa` in release
+  `personal-v0.1.0`: **27,073,361 bytes**, SHA-256
+  `96EC89CBC74D55D411DD6B593ACDE6C2B4390E53F9A7296C32979CB0BF27333A`, bundle id
+  `com.samuel.babelremote`, display name **Babel Remote**, 1.5.5 build 73, 21/21 Mach-O images unencrypted,
+  no main `_CodeSignature`. This is a clean source build, no in-package patches.
+- **Final install:** via PhoneDeck/WDA over the LAN route to `http://192.168.4.24:8800/BabelRemote.ipa`.
+  LiveContainer's URL download first failed because its sandbox `/tmp` was unexpectedly a 164-byte regular
+  file containing a downloaded HTML page rather than a directory; this is a LiveContainer container problem,
+  not Babel Remote. It was evidenced to `artifacts/livecontainer-corrupt-tmp-evidence.html`, removed over
+  USB House Arrest and recreated as a directory (`tools/repair_lc_tmp.py`). The same URL install then
+  downloaded, showed the existing-bundle prompt, and **Replace** completed. The final guest has 191 files
+  (preview-patched build had 193: font + license); installation timestamp 2026-12-19 05:22:30; the data UUID
+  stayed `B2E6988D-48A0-4B05-804F-6454E95A80FD`, so the saved password survived.
+- Launched final build from LiveContainer; it renders the Material icon set and remembered state. Captured
+  `artifacts/babel-remote-final-home.png` and `artifacts/phone-deck-live.png`.
+- **Final one-tap + Touch-mode verification:** tapped **Connect to Babel** once; connected with no password
+  prompt. Guest config after the session showed local options `touch-mode='Y'`, `show-virtual-mouse='Y'`,
+  v2 marker `'Y'`, and peer settings adaptive / balanced / trackpad 140 / both cursors / custom-fps 60 with
+  saved password present. Screenshot `artifacts/babel-remote-final-session.png` shows the remote stream,
+  the amber HUD with the touch-hand icon, and the grey floating virtual mouse in the centre. The wide
+  desktop is fitted inside the portrait phone, so black bars above/below are expected for the ultrawide
+  aspect ratio. Disconnected with X + OK and returned to **Connect to Babel / Password saved**.
+- PhoneDeck's live console was used for typing into the URL field, tapping OK/Replace, launching the app,
+  connecting and disconnecting — all through WDA over the network; USB was used only for read-only config
+  checks and the LiveContainer `/tmp` repair.
