@@ -96,10 +96,10 @@ class _GestureHelpState extends State<GestureHelp> {
                     children: [
                       ToggleSwitch(
                         initialLabelIndex: _selectedIndex,
-                        activeFgColor: const Color(0xFF1A1208),
-                        inactiveFgColor: const Color(0xFFF4EFE6),
-                        activeBgColor: const [Color(0xFFF4B561)],
-                        inactiveBgColor: const Color(0xFF20323C),
+                        activeFgColor: const Color(0xFF1E1508),
+                        inactiveFgColor: const Color(0xFFF3ECDF),
+                        activeBgColor: const [Color(0xFFE8A24A)],
+                        inactiveBgColor: const Color(0xFF2A241D),
                         totalSwitches: 2,
                         minWidth: 150,
                         fontSize: 15,
@@ -361,7 +361,7 @@ class GestureInfo extends StatelessWidget {
   final double width;
 
   final iconSize = 34.0;
-  final iconColor = const Color(0xFFF4B561);
+  final iconColor = const Color(0xFFE8A24A);
 
   @override
   Widget build(BuildContext context) {
@@ -381,7 +381,7 @@ class GestureInfo extends StatelessWidget {
                     fontSize: 11.5,
                     fontWeight: FontWeight.w500,
                     height: 1.25,
-                    color: const Color(0xFF9CB0B8))),
+                    color: const Color(0xFFA79C8C))),
             SizedBox(height: 2),
             Text(toText,
                 textAlign: TextAlign.center,
@@ -389,7 +389,7 @@ class GestureInfo extends StatelessWidget {
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     height: 1.25,
-                    color: const Color(0xFFF4EFE6)))
+                    color: const Color(0xFFF3ECDF)))
           ],
         ));
   }

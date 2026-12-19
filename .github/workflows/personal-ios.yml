@@ -206,11 +206,14 @@ jobs:
         with:
           name: Babel Remote ${{ github.ref_name }}
           body: |
-            Personal unsigned iOS build for LiveContainer.
+            Personal unsigned arm64 iOS build for LiveContainer, compiled from source by GitHub Actions.
 
-            Import on the iPhone with:
+            **Lamp-lit ink** release: matte warm ink surfaces, one amber lamp for primary/active/live
+            states, a calmer single-host launcher, and a focused remote-session HUD.
 
-            `livecontainer://install?url=<direct download URL of BabelRemote-unsigned.ipa>`
+            Import or update on the iPhone with:
+
+            `livecontainer://install?url=https%3A%2F%2Fgithub.com%2Fjioball%2Fbabel-remote%2Freleases%2Fdownload%2F${{ github.ref_name }}%2FBabelRemote-unsigned.ipa`
           files: flutter/build/BabelRemote-unsigned.ipa
           prerelease: true
         env:

@@ -7,8 +7,10 @@ import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/mobile/pages/settings_page.dart';
 import 'package:flutter_hbb/personal/personal_config.dart';
 
-/// Babel Remote's entire launcher: one host, one primary action, and the two
-/// things that otherwise hide inside a session (files and the control guide).
+/// Lamp-lit ink: one warm matte surface, one amber lamp, one primary action.
+///
+/// The launcher answers two questions at a glance: what is my desk, and can I
+/// reach it with one thumb? Everything else lives behind a quiet row or gear.
 class PersonalHomePage extends StatefulWidget {
   const PersonalHomePage({Key? key}) : super(key: key);
 
@@ -17,26 +19,34 @@ class PersonalHomePage extends StatefulWidget {
 }
 
 class _PersonalHomePageState extends State<PersonalHomePage>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   bool _passwordSaved = false;
+  bool _connecting = false;
+  String? _error;
+  late final AnimationController _beacon;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _beacon = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    );
     unawaited(_refreshPasswordState());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _beacon.dispose();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      unawaited(_refreshPasswordState());
+      if (!_connecting) unawaited(_refreshPasswordState());
     }
   }
 
@@ -50,16 +60,45 @@ class _PersonalHomePageState extends State<PersonalHomePage>
     }
   }
 
-  void _connectToDesktop() {
+  Future<void> _connectToDesktop() async {
+    if (_connecting) return;
     HapticFeedback.lightImpact();
-    connect(context, kPersonalHostId);
-    Future<void>.delayed(const Duration(seconds: 2), _refreshPasswordState);
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    setState(() {
+      _connecting = true;
+      _error = null;
+    });
+    if (!reduceMotion) _beacon.repeat(reverse: true);
+    try {
+      // Connection starts immediately, in parallel with the short press and
+      // beacon animation. Animation never gates the relay lookup.
+      await connect(context, kPersonalHostId);
+      if (!reduceMotion) {
+        await Future<void>.delayed(const Duration(milliseconds: 450));
+      }
+    } catch (e) {
+      debugPrint('Babel Remote: connect failed: $e');
+      if (mounted) {
+        setState(() => _error = 'Could not open the private link. Try again.');
+      }
+    } finally {
+      _beacon.stop();
+      _beacon.value = 0;
+      if (mounted) setState(() => _connecting = false);
+      unawaited(Future<void>.delayed(
+        const Duration(milliseconds: 800),
+        _refreshPasswordState,
+      ));
+    }
   }
 
   void _openFiles() {
     HapticFeedback.selectionClick();
     connect(context, kPersonalHostId, isFileTransfer: true);
-    Future<void>.delayed(const Duration(seconds: 2), _refreshPasswordState);
+    unawaited(Future<void>.delayed(
+      const Duration(milliseconds: 800),
+      _refreshPasswordState,
+    ));
   }
 
   void _openSettings() {
@@ -68,184 +107,140 @@ class _PersonalHomePageState extends State<PersonalHomePage>
     ));
   }
 
-  void _openFieldGuide(_Palette palette) {
+  void _openFieldGuide() {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (BuildContext sheetContext) =>
-          _FieldGuideSheet(palette: palette),
+      builder: (BuildContext sheetContext) => const _FieldGuideSheet(),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final palette = _Palette.of(context);
-    final baseOverlay = palette.brightness == Brightness.dark
-        ? SystemUiOverlayStyle.light
-        : SystemUiOverlayStyle.dark;
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    final entrance = reduceMotion
+        ? const Duration(milliseconds: 1)
+        : const Duration(milliseconds: 240);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: baseOverlay.copyWith(
+      value: SystemUiOverlayStyle.light.copyWith(
         statusBarColor: Colors.transparent,
-        systemNavigationBarColor: palette.bg,
-        systemNavigationBarIconBrightness: palette.brightness == Brightness.dark
-            ? Brightness.light
-            : Brightness.dark,
+        systemNavigationBarColor: _Palette.ink,
+        systemNavigationBarIconBrightness: Brightness.light,
       ),
       child: Scaffold(
-        backgroundColor: palette.bg,
-        body: Stack(
-          children: <Widget>[
-            Positioned.fill(
-              child: CustomPaint(painter: _BackdropPainter(palette)),
-            ),
-            SafeArea(
-              child: LayoutBuilder(
-                builder: (BuildContext context, BoxConstraints constraints) {
-                  return SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(
-                        parent: AlwaysScrollableScrollPhysics()),
-                    padding: const EdgeInsets.fromLTRB(22, 10, 22, 28),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: constraints.maxHeight - 38,
-                        maxWidth: 600,
-                      ),
+        backgroundColor: _Palette.ink,
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              return SingleChildScrollView(
+                physics: const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics()),
+                padding: const EdgeInsets.fromLTRB(22, 8, 22, 20),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: constraints.maxHeight - 28,
+                    maxWidth: 600,
+                  ),
+                  child: IntrinsicHeight(
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween<double>(begin: 0, end: 1),
+                      duration: entrance,
+                      curve: Curves.easeOutCubic,
+                      builder:
+                          (BuildContext context, double value, Widget? child) {
+                        return Opacity(
+                          opacity: value,
+                          child: Transform.translate(
+                            offset: Offset(0, 8 * (1 - value)),
+                            child: child,
+                          ),
+                        );
+                      },
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
                           _TopBar(
-                            palette: palette,
+                            beacon: _beacon,
+                            connecting: _connecting,
                             onSettings: _openSettings,
                           ),
-                          const SizedBox(height: 30),
-                          _HeroIntro(palette: palette),
-                          const SizedBox(height: 24),
-                          _ConnectCard(
-                            palette: palette,
-                            passwordSaved: _passwordSaved,
-                            onConnect: _connectToDesktop,
-                          ),
-                          const SizedBox(height: 14),
-                          IntrinsicHeight(
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: <Widget>[
-                                Expanded(
-                                  child: _QuickAction(
-                                    palette: palette,
-                                    icon: Icons.folder_rounded,
-                                    title: 'Files',
-                                    subtitle: 'Send or fetch\nfrom Babel',
-                                    onTap: _openFiles,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: _QuickAction(
-                                    palette: palette,
-                                    icon: Icons.menu_book_rounded,
-                                    title: 'Field guide',
-                                    subtitle: 'Touch, keys,\nclipboard',
-                                    onTap: () => _openFieldGuide(palette),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          _SetupCard(
-                            palette: palette,
-                            passwordSaved: _passwordSaved,
-                          ),
+                          const SizedBox(height: 32),
+                          _HostCard(connecting: _connecting),
                           const SizedBox(height: 18),
-                          Center(
-                            child: Text(
-                              'PRIVATE BUILD  ·  POWERED BY RUSTDESK',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: palette.muted.withOpacity(0.78),
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 1.15,
+                          _QuietActions(
+                            onFiles: _openFiles,
+                            onFieldGuide: _openFieldGuide,
+                          ),
+                          const Spacer(),
+                          const SizedBox(height: 28),
+                          if (_error != null) ...<Widget>[
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  const Padding(
+                                    padding: EdgeInsets.only(top: 1.5),
+                                    child: Icon(
+                                      Icons.error_outline_rounded,
+                                      color: _Palette.error,
+                                      size: 16,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 7),
+                                  Expanded(
+                                    child: Text(
+                                      _error!,
+                                      style: const TextStyle(
+                                        color: _Palette.error,
+                                        fontSize: 13,
+                                        height: 1.35,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
+                          ],
+                          _PrimaryAction(
+                            busy: _connecting,
+                            label: _connecting
+                                ? 'Connecting to Babel…'
+                                : _error != null
+                                    ? 'Try again'
+                                    : 'Connect to Babel',
+                            onTap: _connectToDesktop,
                           ),
+                          const SizedBox(height: 11),
+                          _SavedLine(passwordSaved: _passwordSaved),
                         ],
                       ),
                     ),
-                  );
-                },
-              ),
-            ),
-          ],
+                  ),
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
   }
 }
 
+/// Single identity tokens. Warm matte ink, with amber emitted only by the
+/// primary action, an active mode, or the private-link lamp.
 class _Palette {
-  final Brightness brightness;
-  final Color bg;
-  final Color bgBottom;
-  final Color surface;
-  final Color outline;
-  final Color text;
-  final Color muted;
-  final Color accent;
-  final Color accentInk;
-  final Color accentSoft;
-  final Color success;
-  final Color dot;
-
-  const _Palette({
-    required this.brightness,
-    required this.bg,
-    required this.bgBottom,
-    required this.surface,
-    required this.outline,
-    required this.text,
-    required this.muted,
-    required this.accent,
-    required this.accentInk,
-    required this.accentSoft,
-    required this.success,
-    required this.dot,
-  });
-
-  static const dark = _Palette(
-    brightness: Brightness.dark,
-    bg: Color(0xFF091015),
-    bgBottom: Color(0xFF0D171C),
-    surface: Color(0xFF121D24),
-    outline: Color(0x1FFFFFFF),
-    text: Color(0xFFF3EEE4),
-    muted: Color(0xFF90A0A8),
-    accent: Color(0xFFF3B15B),
-    accentInk: Color(0xFF1A1208),
-    accentSoft: Color(0x1FF3B15B),
-    success: Color(0xFF6EE7C0),
-    dot: Color(0x0CFFFFFF),
-  );
-
-  static const light = _Palette(
-    brightness: Brightness.light,
-    bg: Color(0xFFF7F2E9),
-    bgBottom: Color(0xFFEFE9DD),
-    surface: Color(0xFFFFFDF8),
-    outline: Color(0xFFE3DACB),
-    text: Color(0xFF162127),
-    muted: Color(0xFF66747B),
-    accent: Color(0xFFA95D1F),
-    accentInk: Color(0xFFFFF8ED),
-    accentSoft: Color(0x1AA95D1F),
-    success: Color(0xFF0F8B6D),
-    dot: Color(0x11162127),
-  );
-
-  static _Palette of(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? dark : light;
+  static const Color ink = Color(0xFF14110E);
+  static const Color surface = Color(0xFF1E1914);
+  static const Color hairline = Color(0x1FF4E2C9);
+  static const Color text = Color(0xFFF3ECDF);
+  static const Color muted = Color(0xFFA79C8C);
+  static const Color amber = Color(0xFFE8A24A);
+  static const Color amberPressed = Color(0xFFC9822C);
+  static const Color inkOnAmber = Color(0xFF1E1508);
+  static const Color error = Color(0xFFD06A52);
 }
 
 class _ArchMarkPainter extends CustomPainter {
@@ -294,637 +289,174 @@ class _ArchMarkPainter extends CustomPainter {
       oldDelegate.color != color || oldDelegate.dotColor != dotColor;
 }
 
-class _BackdropPainter extends CustomPainter {
-  final _Palette p;
-
-  const _BackdropPainter(this.p);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: <Color>[p.bg, p.bgBottom],
-        ).createShader(rect),
-    );
-
-    final warmRect = Rect.fromCircle(
-      center: Offset(size.width * 1.02, size.height * 0.02),
-      radius: size.width * 0.86,
-    );
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = RadialGradient(
-          colors: <Color>[
-            p.accent.withOpacity(p.brightness == Brightness.dark ? 0.14 : 0.11),
-            p.accent.withOpacity(0),
-          ],
-        ).createShader(warmRect),
-    );
-
-    final coolRect = Rect.fromCircle(
-      center: Offset(-size.width * 0.1, size.height * 0.74),
-      radius: size.width * 0.95,
-    );
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = RadialGradient(
-          colors: <Color>[
-            const Color(0xFF2B9B9B)
-                .withOpacity(p.brightness == Brightness.dark ? 0.13 : 0.07),
-            const Color(0xFF2B9B9B).withOpacity(0),
-          ],
-        ).createShader(coolRect),
-    );
-
-    final dotPaint = Paint()..color = p.dot;
-    const gap = 26.0;
-    for (double y = 12; y < size.height; y += gap) {
-      final offset = ((y - 12) / gap).round().isEven ? 0.0 : gap / 2;
-      for (double x = 10 + offset; x < size.width; x += gap) {
-        canvas.drawCircle(Offset(x, y), 1.05, dotPaint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _BackdropPainter oldDelegate) =>
-      oldDelegate.p != p;
-}
-
 class _TopBar extends StatelessWidget {
-  final _Palette palette;
+  final Animation<double> beacon;
+  final bool connecting;
   final VoidCallback onSettings;
 
-  const _TopBar({required this.palette, required this.onSettings});
+  const _TopBar({
+    required this.beacon,
+    required this.connecting,
+    required this.onSettings,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: <Widget>[
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: palette.accentSoft,
-            borderRadius: BorderRadius.circular(11),
-            border: Border.all(color: palette.accent.withOpacity(0.24)),
-          ),
-          child: CustomPaint(
-            painter: _ArchMarkPainter(
-              color: palette.accent,
-              dotColor: palette.accent,
-            ),
-          ),
-        ),
-        const SizedBox(width: 11),
-        Expanded(
-          child: Text(
-            'BABEL REMOTE',
-            style: TextStyle(
-              color: palette.text,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 2.1,
-            ),
-          ),
-        ),
-        Tooltip(
-          message: 'Settings',
-          child: Material(
-            color: palette.surface,
-            shape: CircleBorder(
-              side: BorderSide(color: palette.outline),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onSettings,
-              child: SizedBox(
-                width: 46,
-                height: 46,
-                child: Icon(
-                  Icons.settings_rounded,
-                  color: palette.text,
-                  size: 21,
+        AnimatedBuilder(
+          animation: beacon,
+          builder: (BuildContext context, Widget? child) {
+            final dotColor = connecting
+                ? _Palette.amber.withOpacity(0.32 + 0.68 * beacon.value)
+                : _Palette.amber;
+            return SizedBox(
+              width: 32,
+              height: 32,
+              child: CustomPaint(
+                painter: _ArchMarkPainter(
+                  color: _Palette.amber,
+                  dotColor: dotColor,
                 ),
               ),
+            );
+          },
+        ),
+        const SizedBox(width: 10),
+        const Expanded(
+          child: Text(
+            'Babel Remote',
+            style: TextStyle(
+              color: _Palette.text,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.1,
             ),
           ),
+        ),
+        IconButton(
+          tooltip: 'Settings',
+          onPressed: onSettings,
+          icon: const Icon(Icons.settings_rounded, color: _Palette.muted),
+          iconSize: 22,
+          constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+          padding: EdgeInsets.zero,
         ),
       ],
     );
   }
 }
 
-class _HeroIntro extends StatelessWidget {
-  final _Palette palette;
+class _HostCard extends StatelessWidget {
+  final bool connecting;
 
-  const _HeroIntro({required this.palette});
+  const _HostCard({required this.connecting});
+
+  @override
+  Widget build(BuildContext context) {
+    final statusColor = connecting ? _Palette.amberPressed : _Palette.amber;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(22, 21, 22, 23),
+      decoration: BoxDecoration(
+        color: _Palette.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: _Palette.hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: statusColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  child: Text(
+                    connecting
+                        ? 'Opening the private link…'
+                        : 'Private link ready',
+                    key: ValueKey<bool>(connecting),
+                    style: const TextStyle(
+                      color: _Palette.muted,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 19),
+          const Text(
+            kPersonalHostName,
+            style: TextStyle(
+              color: _Palette.text,
+              fontSize: 32,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.6,
+              height: 1.08,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Windows desktop · $kPersonalHostId',
+            style: TextStyle(
+              color: _Palette.muted,
+              fontSize: 14,
+              fontWeight: FontWeight.w400,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuietActions extends StatelessWidget {
+  final VoidCallback onFiles;
+  final VoidCallback onFieldGuide;
+
+  const _QuietActions({required this.onFiles, required this.onFieldGuide});
 
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            Container(
-              width: 18,
-              height: 1.5,
-              color: palette.accent,
-            ),
-            const SizedBox(width: 9),
-            Text(
-              'YOUR DESKTOP, WITHIN REACH',
-              style: TextStyle(
-                color: palette.accent,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.45,
-              ),
-            ),
-          ],
+        _QuietRow(
+          icon: Icons.folder_rounded,
+          title: 'Files',
+          subtitle: 'Send or fetch files',
+          onTap: onFiles,
         ),
-        const SizedBox(height: 12),
-        Text.rich(
-          TextSpan(
-            children: <InlineSpan>[
-              TextSpan(text: 'Back at '),
-              TextSpan(
-                text: 'Babel.',
-                style: TextStyle(color: palette.accent),
-              ),
-            ],
-          ),
-          style: TextStyle(
-            color: palette.text,
-            fontSize: 47,
-            fontWeight: FontWeight.w800,
-            height: 1.05,
-            letterSpacing: -1.7,
-          ),
-        ),
-        const SizedBox(height: 13),
-        Text(
-          'Your Windows desk over Tailscale. No public ID. No one else.',
-          style: TextStyle(
-            color: palette.muted,
-            fontSize: 15.5,
-            fontWeight: FontWeight.w500,
-            height: 1.4,
-          ),
+        const Divider(
+            height: 1, thickness: 1, color: _Palette.hairline, indent: 46),
+        _QuietRow(
+          icon: Icons.menu_book_rounded,
+          title: 'Field guide',
+          subtitle: 'Gestures and touch',
+          onTap: onFieldGuide,
         ),
       ],
     );
   }
 }
 
-class _ConnectCard extends StatelessWidget {
-  final _Palette palette;
-  final bool passwordSaved;
-  final VoidCallback onConnect;
-
-  const _ConnectCard({
-    required this.palette,
-    required this.passwordSaved,
-    required this.onConnect,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    const ivory = Color(0xFFF6F0E5);
-    const warmAccent = Color(0xFFF6B45C);
-    const mint = Color(0xFF6EE7C0);
-    const ink = Color(0xFF081217);
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(30),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[Color(0xFF15303A), Color(0xFF0B171E)],
-        ),
-        border: Border.all(color: const Color(0x40F6B45C), width: 1),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: const Color(0xFF000000).withOpacity(
-                palette.brightness == Brightness.dark ? 0.34 : 0.16),
-            blurRadius: 34,
-            offset: const Offset(0, 18),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: <Widget>[
-          const Positioned.fill(
-            child: CustomPaint(painter: _SignalPainter()),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 11, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: mint.withOpacity(0.10),
-                        borderRadius: BorderRadius.circular(99),
-                        border: Border.all(color: mint.withOpacity(0.25)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                              color: mint,
-                              shape: BoxShape.circle,
-                              boxShadow: <BoxShadow>[
-                                BoxShadow(
-                                  color: mint.withOpacity(0.55),
-                                  blurRadius: 7,
-                                  spreadRadius: 1,
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 7),
-                          const Text(
-                            'TAILSCALE DIRECT',
-                            style: TextStyle(
-                              color: mint,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.35,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Spacer(),
-                    const Icon(
-                      Icons.shield_rounded,
-                      color: warmAccent,
-                      size: 22,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 25),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: <Widget>[
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          const Text(
-                            'Windows desktop',
-                            style: TextStyle(
-                              color: Color(0xFFA7B7BD),
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 0.3,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            kPersonalHostName,
-                            style: TextStyle(
-                              color: ivory,
-                              fontSize: 34,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.9,
-                              height: 1.1,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              const Padding(
-                                padding: EdgeInsets.only(top: 2.5),
-                                child: Icon(
-                                  Icons.link_rounded,
-                                  color: Color(0xFF8FA4AD),
-                                  size: 13,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  kPersonalHostId,
-                                  style: const TextStyle(
-                                    color: Color(0xFF9CB0B8),
-                                    fontFamily: 'Menlo',
-                                    fontFamilyFallback: <String>[
-                                      'monospace',
-                                      'Courier',
-                                    ],
-                                    fontSize: 12.5,
-                                    height: 1.3,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    const _DesktopGlyph(),
-                  ],
-                ),
-                const SizedBox(height: 25),
-                Semantics(
-                  button: true,
-                  label: passwordSaved
-                      ? 'Connect to Babel'
-                      : 'Set up and connect to Babel',
-                  child: Material(
-                    color: warmAccent,
-                    borderRadius: BorderRadius.circular(19),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: onConnect,
-                      splashColor: ink.withOpacity(0.12),
-                      highlightColor: ink.withOpacity(0.07),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 62),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 13, 13, 13),
-                          child: Row(
-                            children: <Widget>[
-                              Expanded(
-                                child: Text(
-                                  passwordSaved
-                                      ? 'Connect to Babel'
-                                      : 'Set up & connect',
-                                  style: const TextStyle(
-                                    color: ink,
-                                    fontSize: 17.5,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                width: 38,
-                                height: 38,
-                                decoration: const BoxDecoration(
-                                  color: ink,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.arrow_forward_rounded,
-                                  color: warmAccent,
-                                  size: 19,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 1.5),
-                      child: Icon(
-                        passwordSaved
-                            ? Icons.check_circle_rounded
-                            : Icons.lock_rounded,
-                        color: passwordSaved ? mint : const Color(0xFF9CB0B8),
-                        size: 14,
-                      ),
-                    ),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(
-                        passwordSaved
-                            ? 'Password saved on this iPhone. One tap from now on.'
-                            : 'Your password is asked once, then remembered on this iPhone.',
-                        style: const TextStyle(
-                          color: Color(0xFFB4C2C7),
-                          fontSize: 12.5,
-                          height: 1.35,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SignalPainter extends CustomPainter {
-  const _SignalPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final origin = Offset(size.width * 0.94, 14);
-    for (var i = 0; i < 4; i++) {
-      canvas.drawCircle(
-        origin,
-        42.0 + i * 27,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.1
-          ..color = const Color(0xFFF6B45C).withOpacity(0.15 - i * 0.03),
-      );
-    }
-    final glowRect = Rect.fromCircle(center: origin, radius: 86);
-    canvas.drawCircle(
-      origin,
-      86,
-      Paint()
-        ..shader = RadialGradient(
-          colors: <Color>[
-            const Color(0xFFF6B45C).withOpacity(0.13),
-            const Color(0xFFF6B45C).withOpacity(0),
-          ],
-        ).createShader(glowRect),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _SignalPainter oldDelegate) => false;
-}
-
-class _DesktopGlyph extends StatelessWidget {
-  const _DesktopGlyph();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 100,
-      height: 86,
-      child: Stack(
-        alignment: Alignment.topCenter,
-        children: <Widget>[
-          Container(
-            width: 94,
-            height: 62,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: <Color>[Color(0xFF244A54), Color(0xFF10252E)],
-              ),
-              border: Border.all(color: const Color(0x4DF6F0E5), width: 1.2),
-              boxShadow: const <BoxShadow>[
-                BoxShadow(
-                  color: Color(0x33000000),
-                  blurRadius: 12,
-                  offset: Offset(0, 5),
-                ),
-              ],
-            ),
-            child: Stack(
-              children: <Widget>[
-                const Positioned(
-                  left: 10,
-                  top: 10,
-                  child: Row(
-                    children: <Widget>[
-                      _WindowDot(color: Color(0xFFF6B45C)),
-                      SizedBox(width: 4),
-                      _WindowDot(color: Color(0xFF6EE7C0)),
-                      SizedBox(width: 4),
-                      _WindowDot(color: Color(0xFF6B8793)),
-                    ],
-                  ),
-                ),
-                Positioned(
-                  left: 11,
-                  right: 11,
-                  top: 25,
-                  child: Container(
-                    height: 3,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF6F0E5).withOpacity(0.24),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 11,
-                  top: 34,
-                  child: Container(
-                    width: 37,
-                    height: 3,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF6B45C).withOpacity(0.72),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 11,
-                  top: 43,
-                  child: Container(
-                    width: 24,
-                    height: 3,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF6F0E5).withOpacity(0.22),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  right: 10,
-                  bottom: 8,
-                  child: CustomPaint(
-                    size: const Size(20, 20),
-                    painter: _ArchMarkPainter(
-                      color: const Color(0xFFF6B45C),
-                      dotColor: const Color(0xFF6EE7C0),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Positioned(
-            bottom: 4,
-            child: Column(
-              children: <Widget>[
-                Container(
-                  width: 24,
-                  height: 15,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF122831),
-                    border: Border.all(
-                      color: const Color(0x3DF6F0E5),
-                      width: 1,
-                    ),
-                    borderRadius: const BorderRadius.vertical(
-                      bottom: Radius.circular(4),
-                    ),
-                  ),
-                ),
-                Container(
-                  width: 56,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF23424C),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _WindowDot extends StatelessWidget {
-  final Color color;
-
-  const _WindowDot({required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 5,
-      height: 5,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-    );
-  }
-}
-
-class _QuickAction extends StatelessWidget {
-  final _Palette palette;
+class _QuietRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
 
-  const _QuickAction({
-    required this.palette,
+  const _QuietRow({
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -934,31 +466,24 @@ class _QuickAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: palette.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: BorderSide(color: palette.outline),
-      ),
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
+        splashColor: _Palette.text.withOpacity(0.05),
+        highlightColor: _Palette.text.withOpacity(0.035),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 92),
+          constraints: const BoxConstraints(minHeight: 64),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+            padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: palette.accentSoft,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, color: palette.accent, size: 20),
+                SizedBox(
+                  width: 34,
+                  child: Icon(icon, color: _Palette.muted, size: 22),
                 ),
-                const SizedBox(width: 11),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -966,26 +491,27 @@ class _QuickAction extends StatelessWidget {
                     children: <Widget>[
                       Text(
                         title,
-                        style: TextStyle(
-                          color: palette.text,
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.2,
+                        style: const TextStyle(
+                          color: _Palette.text,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.1,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       Text(
                         subtitle,
-                        style: TextStyle(
-                          color: palette.muted,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          height: 1.3,
+                        style: const TextStyle(
+                          color: _Palette.muted,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
                         ),
                       ),
                     ],
                   ),
                 ),
+                const Icon(Icons.chevron_right_rounded,
+                    color: _Palette.muted, size: 22),
               ],
             ),
           ),
@@ -995,149 +521,116 @@ class _QuickAction extends StatelessWidget {
   }
 }
 
-class _SetupCard extends StatelessWidget {
-  final _Palette palette;
-  final bool passwordSaved;
+/// The one amber event. Press is immediate (scale + darker fill); connection
+/// starts in parallel and the label changes meaning in place.
+class _PrimaryAction extends StatefulWidget {
+  final bool busy;
+  final String label;
+  final VoidCallback onTap;
 
-  const _SetupCard({required this.palette, required this.passwordSaved});
+  const _PrimaryAction({
+    required this.busy,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  State<_PrimaryAction> createState() => _PrimaryActionState();
+}
+
+class _PrimaryActionState extends State<_PrimaryAction> {
+  bool _down = false;
+
+  void _setDown(bool down) {
+    if (_down == down || widget.busy) return;
+    setState(() => _down = down);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 17, 18, 8),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: palette.outline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            'ONE-TAP CHECKLIST',
-            style: TextStyle(
-              color: palette.muted,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.5,
+    final enabled = !widget.busy;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: widget.label,
+      child: AnimatedScale(
+        scale: _down ? 0.985 : 1.0,
+        duration: const Duration(milliseconds: 90),
+        curve: Curves.easeOut,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: enabled ? (_) => _setDown(true) : null,
+          onTapUp: enabled ? (_) => _setDown(false) : null,
+          onTapCancel: enabled ? () => _setDown(false) : null,
+          onTap: enabled ? widget.onTap : null,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 110),
+            curve: Curves.easeOut,
+            height: 54,
+            padding: const EdgeInsets.symmetric(horizontal: 19),
+            decoration: BoxDecoration(
+              color: _down ? _Palette.amberPressed : _Palette.amber,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    widget.label,
+                    style: const TextStyle(
+                      color: _Palette.inkOnAmber,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                ),
+                const Icon(Icons.arrow_forward_rounded,
+                    color: _Palette.inkOnAmber, size: 22),
+              ],
             ),
           ),
-          const SizedBox(height: 5),
-          _SetupRow(
-            palette: palette,
-            icon: Icons.shield_rounded,
-            title: 'Private route',
-            subtitle: 'Tailscale direct to $kPersonalHostName',
-            done: true,
-          ),
-          _SetupRow(
-            palette: palette,
-            icon: passwordSaved
-                ? Icons.check_circle_rounded
-                : Icons.lock_open_rounded,
-            title: 'Password',
-            subtitle: passwordSaved
-                ? 'Remembered on this iPhone'
-                : 'Asked once on your first connection',
-            done: passwordSaved,
-          ),
-          _SetupRow(
-            palette: palette,
-            icon: Icons.tune_rounded,
-            title: 'Thumb-first control',
-            subtitle: 'Touch mode, adaptive view, 60 fps target, larger keys',
-            done: true,
-            last: true,
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _SetupRow extends StatelessWidget {
-  final _Palette palette;
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool done;
-  final bool last;
+class _SavedLine extends StatelessWidget {
+  final bool passwordSaved;
 
-  const _SetupRow({
-    required this.palette,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.done,
-    this.last = false,
-  });
+  const _SavedLine({required this.passwordSaved});
 
   @override
   Widget build(BuildContext context) {
-    final markColor = done ? palette.success : palette.accent;
-    return Padding(
-      padding: EdgeInsets.only(bottom: last ? 9 : 0),
-      child: Column(
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 11),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Container(
-                  width: 30,
-                  height: 30,
-                  margin: const EdgeInsets.only(top: 1),
-                  decoration: BoxDecoration(
-                    color: markColor.withOpacity(0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(icon, color: markColor, size: 15),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        title,
-                        style: TextStyle(
-                          color: palette.text,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          color: palette.muted,
-                          fontSize: 12.5,
-                          height: 1.3,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: <Widget>[
+        Icon(
+          passwordSaved ? Icons.check_circle_rounded : Icons.lock_rounded,
+          color: _Palette.muted,
+          size: 14,
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            passwordSaved
+                ? 'Password saved on this iPhone'
+                : 'Password asked once, then remembered here',
+            style: const TextStyle(
+              color: _Palette.muted,
+              fontSize: 13,
+              fontWeight: FontWeight.w400,
             ),
           ),
-          if (!last)
-            Divider(
-              height: 1,
-              thickness: 1,
-              color: palette.outline.withOpacity(0.7),
-            ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
 class _FieldGuideSheet extends StatelessWidget {
-  final _Palette palette;
-
-  const _FieldGuideSheet({required this.palette});
+  const _FieldGuideSheet();
 
   @override
   Widget build(BuildContext context) {
@@ -1147,9 +640,9 @@ class _FieldGuideSheet extends StatelessWidget {
       child: Container(
         constraints: BoxConstraints(maxHeight: maxHeight),
         decoration: BoxDecoration(
-          color: palette.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-          border: Border.all(color: palette.outline),
+          color: _Palette.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          border: Border.all(color: _Palette.hairline),
         ),
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(22, 11, 22, 26),
@@ -1162,7 +655,7 @@ class _FieldGuideSheet extends StatelessWidget {
                   width: 38,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: palette.muted.withOpacity(0.38),
+                    color: _Palette.muted.withOpacity(0.38),
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
@@ -1170,73 +663,71 @@ class _FieldGuideSheet extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: <Widget>[
-                  Expanded(
+                  const Expanded(
                     child: Text(
-                      'Babel, in your hand',
+                      'Field guide',
                       style: TextStyle(
-                        color: palette.text,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.6,
+                        color: _Palette.text,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
                       ),
                     ),
                   ),
                   IconButton(
                     tooltip: 'Close',
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.close_rounded, color: palette.muted),
+                    icon:
+                        const Icon(Icons.close_rounded, color: _Palette.muted),
+                    constraints:
+                        const BoxConstraints.tightFor(width: 44, height: 44),
+                    padding: EdgeInsets.zero,
                   ),
                 ],
               ),
-              Text(
-                'The useful bits, without digging through a menu.',
+              const Text(
+                'Touch, keys and clipboard at a glance.',
                 style: TextStyle(
-                  color: palette.muted,
+                  color: _Palette.muted,
                   fontSize: 14,
                   height: 1.4,
                 ),
               ),
-              const SizedBox(height: 22),
-              _GuideSectionTitle(palette: palette, text: 'TOUCH & POINTER'),
-              _GuideRow(
-                palette: palette,
+              const SizedBox(height: 20),
+              const _GuideSectionTitle(text: 'Touch & pointer'),
+              const _GuideRow(
                 icon: Icons.touch_app_rounded,
                 title: 'One-finger tap · left click',
                 body:
-                    'A long press is right-click. Drag with one finger to drag. Pinch or use two fingers to move around the canvas.',
+                    'Long press is right-click. Drag with one finger to drag. Pinch or use two fingers to move around the canvas.',
               ),
-              _GuideRow(
-                palette: palette,
+              const _GuideRow(
                 icon: Icons.control_point_rounded,
-                title: 'Floating pointer stays on',
+                title: 'Floating pointer',
                 body:
-                    'Touch mode is the new default. Use the floating arrows for fine movement and its buttons for scroll, left, right and drag.',
+                    'Touch mode is the default. Use the floating pointer for fine movement, its arrows to scroll, and its buttons for left, right and drag.',
               ),
-              _GuideRow(
-                palette: palette,
+              const _GuideRow(
                 icon: Icons.tune_rounded,
-                title: 'Not feeling it? Switch modes',
+                title: 'Switch pointer modes',
                 body:
-                    'Tap the mouse / touch icon in the session bar to switch between Touch mode and Mouse mode, and to resize the floating pointer.',
+                    'Tap the pointer icon in the session bar to switch between Touch mode and Mouse mode, and to resize the floating pointer.',
               ),
-              const SizedBox(height: 10),
-              _GuideSectionTitle(palette: palette, text: 'KEYS & CLIPBOARD'),
-              _GuideRow(
-                palette: palette,
+              const SizedBox(height: 8),
+              const _GuideSectionTitle(text: 'Keys & clipboard'),
+              const _GuideRow(
                 icon: Icons.keyboard_alt_rounded,
                 title: 'Type with the iPhone keyboard',
                 body:
                     'The keyboard button opens the keys page. A larger modifier rail appears above it with Ctrl, Alt, Shift, Win, Enter, arrows and everyday shortcuts. Pin it to keep it around.',
               ),
-              _GuideRow(
-                palette: palette,
+              const _GuideRow(
                 icon: Icons.content_paste_rounded,
-                title: 'Paste what is on your iPhone',
+                title: 'Paste from your iPhone',
                 body:
-                    'The new clipboard button in the session bar sends your copied text to the remote cursor as keystrokes. No need to open the ⋯ menu.',
+                    'The clipboard button in the session bar sends your copied text to the remote cursor as keystrokes.',
               ),
-              _GuideRow(
-                palette: palette,
+              const _GuideRow(
                 icon: Icons.folder_copy_rounded,
                 title: 'Files have their own door',
                 body:
@@ -1251,22 +742,21 @@ class _FieldGuideSheet extends StatelessWidget {
 }
 
 class _GuideSectionTitle extends StatelessWidget {
-  final _Palette palette;
   final String text;
 
-  const _GuideSectionTitle({required this.palette, required this.text});
+  const _GuideSectionTitle({required this.text});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6, top: 4),
+      padding: const EdgeInsets.only(bottom: 8, top: 4),
       child: Text(
         text,
-        style: TextStyle(
-          color: palette.accent,
-          fontSize: 10.5,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 1.5,
+        style: const TextStyle(
+          color: _Palette.text,
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.1,
         ),
       ),
     );
@@ -1274,13 +764,11 @@ class _GuideSectionTitle extends StatelessWidget {
 }
 
 class _GuideRow extends StatelessWidget {
-  final _Palette palette;
   final IconData icon;
   final String title;
   final String body;
 
   const _GuideRow({
-    required this.palette,
     required this.icon,
     required this.title,
     required this.body,
@@ -1293,35 +781,31 @@ class _GuideRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: palette.accentSoft,
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(icon, color: palette.accent, size: 19),
+          SizedBox(
+            width: 28,
+            height: 28,
+            child: Icon(icon, color: _Palette.muted, size: 20),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
                   title,
-                  style: TextStyle(
-                    color: palette.text,
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
+                  style: const TextStyle(
+                    color: _Palette.text,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
                     height: 1.25,
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   body,
-                  style: TextStyle(
-                    color: palette.muted,
-                    fontSize: 13,
+                  style: const TextStyle(
+                    color: _Palette.muted,
+                    fontSize: 13.5,
                     height: 1.42,
                   ),
                 ),

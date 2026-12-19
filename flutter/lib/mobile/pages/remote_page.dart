@@ -535,9 +535,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                     (keyboardIsVisible || _showGestureHelp)
                         ? Icons.expand_more
                         : Icons.expand_less,
-                    color: Color(0xFF1A1208),
+                    color: Color(0xFF1E1508),
                   ),
-                  backgroundColor: Color(0xFFF4B561),
+                  backgroundColor: Color(0xFFE8A24A),
                   onPressed: () {
                     setState(() {
                       if (keyboardIsVisible) {
@@ -557,14 +557,16 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                 children: [
                   gFFI.ffiModel.pi.isSet.isTrue &&
                           gFFI.ffiModel.waitForFirstImage.isTrue
-                      ? emptyOverlay(MyTheme.canvasColor)
+                      ? emptyOverlay(
+                          isIOS ? const Color(0xFF0F0C0A) : MyTheme.canvasColor)
                       : () {
                           gFFI.ffiModel.tryShowAndroidActionsOverlay();
                           return Offstage();
                         }(),
                   _bottomWidget(),
                   gFFI.ffiModel.pi.isSet.isFalse
-                      ? emptyOverlay(MyTheme.canvasColor)
+                      ? emptyOverlay(
+                          isIOS ? const Color(0xFF0F0C0A) : MyTheme.canvasColor)
                       : Offstage(),
                 ],
               )),
@@ -573,7 +575,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
               initialEntries: [
                 OverlayEntry(builder: (context) {
                   return Container(
-                    color: kColorCanvas,
+                    color: isIOS ? const Color(0xFF0F0C0A) : kColorCanvas,
                     child: isWebDesktop
                         ? getBodyForDesktopWithListener()
                         : SafeArea(
@@ -588,7 +590,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                                 });
                               }
                               return Container(
-                                color: MyTheme.canvasColor,
+                                color: isIOS
+                                    ? const Color(0xFF0F0C0A)
+                                    : MyTheme.canvasColor,
                                 child: withKeyHelpTools(
                                     inputModel.isPhysicalMouse.value
                                         ? getBodyForMobile()
@@ -608,7 +612,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   }
 
   bool _handleLocalKeyEvent(KeyEvent event) => handleMobileLocalKeyEvent(event,
-      remoteFocused: _physicalFocusNode.hasPrimaryFocus, inputModel: inputModel);
+      remoteFocused: _physicalFocusNode.hasPrimaryFocus,
+      inputModel: inputModel);
 
   Widget getRawPointerAndKeyBody(Widget child) {
     final ffiModel = Provider.of<FfiModel>(context);
@@ -628,97 +633,82 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 
   Widget getBottomAppBar() {
     final ffiModel = Provider.of<FfiModel>(context);
-    const hud = Color(0xFF0D171E);
-    const hudAccent = Color(0xFFF4B561);
-    const hudText = Color(0xFFF4EFE6);
+    const hud = Color(0xFF14110E);
+    const hudAccent = Color(0xFFE8A24A);
+    const hudInk = Color(0xFF1E1508);
+    const hudText = Color(0xFFF3ECDF);
+    const hudMuted = Color(0xFFA79C8C);
 
     Widget hudButton(
       IconData icon,
       VoidCallback? onPressed, {
       String? tooltip,
       Color? color,
+      bool active = false,
     }) {
       return IconButton(
         tooltip: tooltip,
         padding: EdgeInsets.zero,
-        constraints: const BoxConstraints.tightFor(width: 44, height: 48),
+        style: IconButton.styleFrom(
+          backgroundColor: active ? hudAccent : Colors.transparent,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
         icon: Icon(
           icon,
           color: onPressed == null
-              ? hudText.withOpacity(0.28)
-              : (color ?? hudAccent),
+              ? hudMuted.withOpacity(0.32)
+              : active
+                  ? hudInk
+                  : (color ?? hudMuted),
           size: 23,
         ),
         onPressed: onPressed,
       );
     }
 
-    final actions = <Widget>[
-      hudButton(Icons.close_rounded, () => clientClose(sessionId, gFFI),
-          tooltip: translate('Close'), color: hudText),
-      if (bind.mainGetBuildinOption(key: kOptionHideToolbarDisplaySettings) !=
-          'Y')
-        hudButton(
-          Icons.aspect_ratio_rounded,
-          () {
-            setState(() => _showEdit = false);
-            showOptions(context, widget.id, gFFI.dialogManager);
-          },
-          tooltip: translate('Display settings'),
-        ),
-    ];
+    final actions = <Widget>[];
+    final keyboardOpen = keyboardVisibilityController.isVisible && _showEdit;
 
     if (!isWebDesktop && !ffiModel.viewOnly && ffiModel.keyboard) {
       if (gFFI.ffiModel.isPeerAndroid) {
         actions.addAll(<Widget>[
           hudButton(Icons.keyboard_alt_rounded, openKeyboard,
-              tooltip: translate('Keyboard')),
+              tooltip: translate('Keyboard'), active: keyboardOpen),
           hudButton(
             Icons.build_rounded,
             () => gFFI.dialogManager.toggleMobileActionsOverlay(ffi: gFFI),
             tooltip: translate('Actions'),
           ),
         ]);
+      } else if (isIOS) {
+        if (bind.mainGetBuildinOption(
+                key: kOptionHideToolbarKeyboardSettings) !=
+            'Y') {
+          actions.add(hudButton(
+            ffiModel.touchMode ? Icons.touch_app_rounded : Icons.mouse_rounded,
+            () => setState(() => _showGestureHelp = !_showGestureHelp),
+            tooltip: 'Pointer mode and options',
+            active: ffiModel.touchMode,
+          ));
+        }
+        actions.add(hudButton(Icons.keyboard_alt_rounded, openKeyboard,
+            tooltip: translate('Keyboard'), active: keyboardOpen));
+        if (ffiModel.permissions['keyboard'] != false) {
+          actions.add(hudButton(
+            Icons.content_paste_rounded,
+            _sendPhoneClipboard,
+            tooltip: 'Paste iPhone clipboard at the remote cursor',
+          ));
+        }
       } else {
         actions.addAll(<Widget>[
           hudButton(Icons.keyboard_alt_rounded, openKeyboard,
-              tooltip: translate('Keyboard')),
-          if (isIOS && ffiModel.permissions['keyboard'] != false)
-            hudButton(
-              Icons.content_paste_rounded,
-              _sendPhoneClipboard,
-              tooltip: 'Paste iPhone clipboard at the remote cursor',
-            ),
-          if (bind.mainGetBuildinOption(
-                      key: kOptionHideToolbarKeyboardSettings) !=
-                  'Y' &&
-              isIOS)
-            hudButton(
-              gFFI.ffiModel.touchMode
-                  ? Icons.touch_app_rounded
-                  : Icons.mouse_rounded,
-              () => setState(() => _showGestureHelp = !_showGestureHelp),
-              tooltip: 'Touch, pointer and keyboard options',
-            ),
+              tooltip: translate('Keyboard'), active: keyboardOpen),
         ]);
       }
-    }
-
-    if (!isWeb) {
-      actions.add(
-        futureBuilder(
-          future: gFFI.invokeMethod("get_value", "KEY_IS_SUPPORT_VOICE_CALL"),
-          hasData: (isSupportVoiceCall) => hudButton(
-            isAndroid && isSupportVoiceCall
-                ? Icons.chat_bubble_rounded
-                : Icons.message_rounded,
-            () => isAndroid && isSupportVoiceCall
-                ? showChatOptions(widget.id)
-                : onPressedTextChat(widget.id),
-            tooltip: translate('Chat'),
-          ),
-        ),
-      );
     }
 
     actions.add(hudButton(
@@ -734,19 +724,29 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       elevation: 0,
       color: hud,
       surfaceTintColor: Colors.transparent,
+      height: 64,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Row(
         children: <Widget>[
+          hudButton(Icons.close_rounded, _confirmDisconnect,
+              tooltip: 'Disconnect', color: hudMuted),
+          Container(
+            width: 1,
+            height: 24,
+            margin: const EdgeInsets.symmetric(horizontal: 5),
+            color: hudText.withOpacity(0.12),
+          ),
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: actions,
             ),
           ),
           Container(
             width: 1,
             height: 24,
-            color: hudAccent.withOpacity(0.18),
+            margin: const EdgeInsets.symmetric(horizontal: 5),
+            color: hudText.withOpacity(0.12),
           ),
           Obx(() => hudButton(
                 Icons.expand_more_rounded,
@@ -754,11 +754,105 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                     ? null
                     : () => setState(() => _showBar = !_showBar),
                 tooltip: 'Hide controls',
-                color: hudText,
+                color: hudMuted,
               )),
         ],
       ),
     );
+  }
+
+  Future<void> _confirmDisconnect() async {
+    const surface = Color(0xFF1E1914);
+    const hairline = Color(0x1FF4E2C9);
+    const text = Color(0xFFF3ECDF);
+    const muted = Color(0xFFA79C8C);
+    const error = Color(0xFFD06A52);
+    const onError = Color(0xFF1E1508);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: hairline),
+        ),
+        title: const Text(
+          'Disconnect from Babel?',
+          style: TextStyle(
+            color: text,
+            fontSize: 19,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        content: const Text(
+          'This closes the remote session on this iPhone.',
+          style: TextStyle(color: muted, fontSize: 15, height: 1.4),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: text,
+              minimumSize: const Size(88, 44),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: const BorderSide(color: hairline),
+              ),
+            ),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Stay'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              backgroundColor: error,
+              foregroundColor: onError,
+              minimumSize: const Size(108, 44),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text(
+              'Disconnect',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) clientClose(sessionId, gFFI);
+  }
+
+  Future<void> _fitWidth() async {
+    if (!mounted) return;
+    gFFI.canvasModel.updateSize();
+    final canvasWidth = gFFI.canvasModel.size.width;
+    final displayWidth = gFFI.canvasModel.getDisplayWidth();
+    if (canvasWidth <= 0 || displayWidth <= 0) {
+      showToast('Waiting for the remote display.');
+      return;
+    }
+    final percent = (canvasWidth / displayWidth * 100)
+        .round()
+        .clamp(kScaleCustomMinPercent, kScaleCustomMaxPercent);
+    await bind.sessionSetFlutterOption(
+        sessionId: sessionId, k: kCustomScalePercentKey, v: percent.toString());
+    await bind.sessionSetViewStyle(
+        sessionId: sessionId, value: kRemoteViewStyleCustom);
+    await gFFI.canvasModel.updateViewStyle();
+  }
+
+  Future<void> _fitDesktop() async {
+    await bind.sessionSetViewStyle(
+        sessionId: sessionId, value: kRemoteViewStyleAdaptive);
+    await gFFI.canvasModel.updateViewStyle();
+  }
+
+  Future<void> _actualSize() async {
+    await bind.sessionSetViewStyle(
+        sessionId: sessionId, value: kRemoteViewStyleOriginal);
+    await gFFI.canvasModel.updateViewStyle();
   }
 
   bool get showCursorPaint =>
@@ -893,8 +987,42 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     final size = MediaQuery.of(context).size;
     final x = 120.0;
     final y = size.height;
-    final mobileActionMenus = _getMobileActionMenus();
-    final menus = toolbarControls(context, id, gFFI);
+    final mobileActionMenus = <TTextMenu>[
+      if (isIOS) ...<TTextMenu>[
+        TTextMenu(
+          child: const Text('Fit width'),
+          onPressed: () => unawaited(_fitWidth()),
+        ),
+        TTextMenu(
+          child: const Text('Fit desktop'),
+          onPressed: () => unawaited(_fitDesktop()),
+        ),
+        TTextMenu(
+          child: const Text('Actual size (100%)'),
+          onPressed: () => unawaited(_actualSize()),
+        ),
+      ],
+      ..._getMobileActionMenus(),
+    ];
+    final menus = <TTextMenu>[
+      if (!isWeb)
+        TTextMenu(
+          child: Text(translate('Chat')),
+          onPressed: () => isAndroid
+              ? showChatOptions(widget.id)
+              : onPressedTextChat(widget.id),
+        ),
+      if (bind.mainGetBuildinOption(key: kOptionHideToolbarDisplaySettings) !=
+          'Y')
+        TTextMenu(
+          child: Text(translate('Display settings')),
+          onPressed: () {
+            setState(() => _showEdit = false);
+            showOptions(context, widget.id, gFFI.dialogManager);
+          },
+        ),
+      ...toolbarControls(context, id, gFFI),
+    ];
 
     final List<PopupMenuEntry<int>> more = [
       ...mobileActionMenus
@@ -1017,10 +1145,10 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 
   /// aka changeTouchMode
   BottomAppBar getGestureHelp() {
-    const hud = Color(0xFF0D171E);
-    const hudText = Color(0xFFF4EFE6);
-    const hudMuted = Color(0xFF9CB0B8);
-    const hudAccent = Color(0xFFF4B561);
+    const hud = Color(0xFF14110E);
+    const hudText = Color(0xFFF3ECDF);
+    const hudMuted = Color(0xFFA79C8C);
+    const hudAccent = Color(0xFFE8A24A);
     final base = Theme.of(context);
     return BottomAppBar(
         elevation: 0,
@@ -1043,13 +1171,14 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                   overlayColor: hudAccent.withOpacity(0.14),
                 ),
                 checkboxTheme: CheckboxThemeData(
-                  checkColor: const MaterialStatePropertyAll(Color(0xFF1A1208)),
+                  checkColor: const MaterialStatePropertyAll(Color(0xFF1E1508)),
                   fillColor: MaterialStateProperty.resolveWith(
                     (states) => states.contains(MaterialState.selected)
                         ? hudAccent
                         : Colors.transparent,
                   ),
-                  side: BorderSide(color: hudText.withOpacity(0.55), width: 1.4),
+                  side:
+                      BorderSide(color: hudText.withOpacity(0.55), width: 1.4),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(5),
                   ),
@@ -1112,9 +1241,9 @@ class _KeyHelpToolsState extends State<KeyHelpTools> {
 
   Widget wrap(String text, void Function() onPressed,
       {bool? active, IconData? icon, String? semanticLabel}) {
-    const keyInk = Color(0xFF1A1208);
-    const keyIvory = Color(0xFFF4EFE6);
-    const keyAccent = Color(0xFFF4B561);
+    const keyInk = Color(0xFF1E1508);
+    const keyIvory = Color(0xFFF3ECDF);
+    const keyAccent = Color(0xFFE8A24A);
     final isActive = active == true;
     final label = text.trim();
     return Padding(
@@ -1124,7 +1253,7 @@ class _KeyHelpToolsState extends State<KeyHelpTools> {
         selected: isActive,
         label: semanticLabel ?? (label.isEmpty ? null : translate(label)),
         child: Material(
-          color: isActive ? keyAccent : const Color(0xFF182A34),
+          color: isActive ? keyAccent : const Color(0xFF1E1914),
           borderRadius: BorderRadius.circular(13),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
