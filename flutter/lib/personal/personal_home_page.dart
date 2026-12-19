@@ -377,18 +377,14 @@ class _HostCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
-                  child: Text(
-                    connecting
-                        ? 'Opening the private link…'
-                        : 'Private link ready',
-                    key: ValueKey<bool>(connecting),
-                    style: const TextStyle(
-                      color: _Palette.muted,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
+                child: Text(
+                  connecting
+                      ? 'Opening the private link…'
+                      : 'Private link ready',
+                  style: const TextStyle(
+                    color: _Palette.muted,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),

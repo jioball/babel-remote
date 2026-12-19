@@ -646,27 +646,31 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       Color? color,
       bool active = false,
     }) {
-      return IconButton(
-        tooltip: tooltip,
-        padding: EdgeInsets.zero,
-        style: IconButton.styleFrom(
-          backgroundColor: active ? hudAccent : Colors.transparent,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      final enabledActive = active && onPressed != null;
+      final button = Material(
+        color: enabledActive ? hudAccent : Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(
+              icon,
+              color: onPressed == null
+                  ? hudMuted.withOpacity(0.32)
+                  : enabledActive
+                      ? hudInk
+                      : (color ?? hudMuted),
+              size: 23,
+            ),
+          ),
         ),
-        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-        icon: Icon(
-          icon,
-          color: onPressed == null
-              ? hudMuted.withOpacity(0.32)
-              : active
-                  ? hudInk
-                  : (color ?? hudMuted),
-          size: 23,
-        ),
-        onPressed: onPressed,
       );
+      return tooltip == null
+          ? button
+          : Tooltip(message: tooltip, child: button);
     }
 
     final actions = <Widget>[];
