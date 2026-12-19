@@ -215,3 +215,52 @@ This is real-device evidence, not just a green compile:
 - PhoneDeck's live console was used for typing into the URL field, tapping OK/Replace, launching the app,
   connecting and disconnecting — all through WDA over the network; USB was used only for read-only config
   checks and the LiveContainer `/tmp` repair.
+
+### v0.2.2 — Lamp-lit ink redesign verification (2026-12-19)
+
+- **Clean tagged build:** [CI run 50492687007](https://github.com/jioball/babel-remote/actions/runs/50492687007)
+  at commit `4e25052`, tag/release **`personal-v0.2.2`**, completed **success**. The downloaded
+  `BabelRemote-unsigned.ipa` is **27,069,290 bytes**, SHA-256
+  `CCF8AD02A4B8BF4C48D157C7A6AE12C72BA0D0E202D551D5DD290125A5586DE7`; identity
+  `com.samuel.babelremote` / **Babel Remote** / 1.5.5+73; 21/21 Mach-O unencrypted, no main signature.
+- Installed through PhoneDeck → WDA → LiveContainer URL import → Replace. USB pull after install: 191 files,
+  install timestamp 2026-12-19 13:51:29, data UUID still `B2E6988D-48A0-4B05-804F-6454E95A80FD`, guest
+  Runner hash `E5048C8737428A0FBE7CBF91B24EB146F07EFA990C664DB32140BAA6ACE7BBBA`. Saved password retained.
+- **Home verified on device:** warm matte ink; small arch + sentence-case wordmark + neutral gear; one calm
+  Babel card with left-aligned amber dot/status; two quiet neutral rows; amber 54pt Connect action in the
+  bottom thumb zone; one muted saved-password line. Screenshot `artifacts/babel-remote-v022-home.png`.
+- **One tap verified on final build:** tapped Connect once, reached Babel without a password prompt.
+  Session screenshot `artifacts/babel-remote-v022-session.png` shows warm letterbox/bar, an **opaque amber
+  filled pill only on the active Touch mode** with dark ink glyph, neutral clipboard/keyboard/overflow icons,
+  separated neutral Disconnect, and collapse chevron. Focused observations:
+  - v0.2.0's first device screenshot caught status text centred away from its dot; fixed to a plain
+    left-aligned text.
+  - v0.2.1's device screenshot showed `IconButton.styleFrom(backgroundColor:)` did not paint the active
+    fill in this Material configuration (dark-ink glyph on ink background). v0.2.2 uses explicit
+    `Material(color: amber) + InkWell + 44pt Icon`; screenshot confirms a visible amber pill.
+  - v0.2.1's device disconnect test exposed a second stock confirmation after the custom warm one. v0.2.2
+    calls `closeConnection()` directly after confirming; tested: X opens the single
+    `Disconnect from Babel?` sheet (Stay / terracotta Disconnect, screenshot
+    `artifacts/babel-remote-v022-disconnect.png`), Disconnect returns straight home with no second dialog.
+- Overflow verified on device: `Fit width`, `Fit desktop`, `Actual size (100%)`, `Chat`,
+  `Display settings`, OS password/clipboard keystrokes, Reset canvas, session controls all appear; selected
+  Fit desktop and the menu closed. The stock overflow sheet keeps RustDesk's default Material accent on a
+  couple of secondary icons; our HUD/dialog palette is warm.
+- The first v0.2.0/v0.2.1 pre-releases were intermediate builds used to catch the issues above and were
+  removed from GitHub; **v0.2.2 is the final Lamp-lit ink build**.
+
+### Phone Deck — Lamp-lit ink reset (2026-12-19)
+
+- Rebuilt `phone-deck/public/index.html`, `style.css`, `app.js` as a warm-ink live mirror console: no teal
+  gradient, giant title, decorative card frame/bezel, rainbow app tiles, forever-fps badge or marketing
+  footer. Live phone fills height; top strip has arch + small Phone Deck + device/OS + WDA chip.
+- Single hairline rail: Type first (auto-grow draft, Send → Sending…, draft preserved on failure), 2×2
+  Quick controls (Home, Pause/Resume active amber, Refresh frame, Keyboard focuses Type), Apps = four
+  persistent recents + searchable All apps popover, Session log = bottom disclosure.
+- Honest status: `Live preview · frame 0.3s ago` / `Paused — last frame 06:02:07`; ripple 200ms and inline
+  action results. Type scale exactly 12/13/14/16/18px; web targets ≥40px, primary Send/Quick 40–44px.
+- Playwright mock passed at 1280×800 (rail fits exactly, no scroll) and 390px (no horizontal overflow):
+  typing + forced-failure draft, Home, Pause→Resume, Refresh frame while paused, focus shortcut, apps
+  search + launch/recents, log disclosure, mirror tap/ripple. `design_audit` reports only medium
+  spacing-grid heuristics, no contrast failures. Final live evidence:
+  `artifacts/phone-deck-live.png`; mock preview: `artifacts/phone-deck-preview.png`.
