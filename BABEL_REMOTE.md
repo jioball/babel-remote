@@ -12,15 +12,23 @@ license; the repository includes upstream's `LICENCE` and source.
 
 ### 1. Single-host launcher instead of the generic home
 
-`flutter/lib/personal/personal_home_page.dart` replaces the mobile tabbed home on iOS only. It is a
-warm-ink "Back at Babel." screen with:
+`flutter/lib/personal/personal_home_page.dart` replaces the mobile tabbed home on iOS only. The v0.2.0
+**Lamp-lit ink** redesign makes it a calm utility launcher instead of a landing page:
 
-- one primary **Connect to Babel** action (first run says **Set up & connect**);
-- the saved private route `100.82.216.64:31128` and a "Tailscale direct" status badge;
-- a **Files** tile that opens RustDesk file transfer directly to Babel, no ID entry;
-- a **Field guide** bottom sheet covering touch, pointer, key rail, clipboard, and files;
-- a status-aware password note and three-item one-tap checklist;
-- a settings button to RustDesk's existing settings, so nothing advanced is lost.
+- matte warm ink (`#14110E`) with one raised host card (`#1E1914`, hairline `rgba(244,226,201,.12)`);
+- small arch mark + sentence-case **Babel Remote** header and quiet 44pt settings gear;
+- one calm **Babel** card: ~32pt title, `Windows desktop · 100.82.216.64:31128`, one plain status line;
+- one amber **Connect to Babel** action in the bottom thumb zone (54pt), with press scale/darker fill,
+  in-place `Connecting to Babel…` label, and an inline error/Try again state;
+- one quiet factual password line beneath it, changing when the saved-password flag is observed;
+- **Files** and **Field guide** as two quiet neutral rows (no amber wallpaper);
+- Field guide as a real gesture/key/clipboard reference sheet.
+
+The palette is one identity, not a light/dark theme system: ink `#14110E`, surface `#1E1914`, text
+`#F3ECDF`, muted `#A79C8C`, amber `#E8A24A`, pressed `#C9822C`, ink-on-amber `#1E1508`, error `#D06A52`.
+Amber is reserved for the beacon/primary action/active state. Entrance is 240ms rise/fade; press is
+90–110ms; the beacon breathes only while connecting; Reduce Motion disables the breathing and shortens
+the entrance. System type only.
 
 Host defaults are compile-time overridable:
 
@@ -37,8 +45,8 @@ official App Store RustDesk.
 
 - The iOS password dialog now defaults **Remember password** to on for a new session.
 - RustDesk's native peer config stores the credential on the phone after the first success.
-- The home button changes from `Set up & connect` to `Connect to Babel` once the saved-password flag is
-  observed. Reopening the app updates it.
+- The amber action always says `Connect to Babel`; the quiet line beneath changes to
+  `Password saved on this iPhone` once the saved-password flag is observed. Reopening the app updates it.
 - No password is baked into the source, repo, or built IPA.
 
 ### 3. Touch and pointer defaults
@@ -47,31 +55,43 @@ official App Store RustDesk.
 - The floating pointer (virtual mouse) starts visible on iOS; explicit user choices (`Y`/`N` in local
   options) still win on later runs.
 - First connection to Babel applies a one-time profile, recorded under
-  `babel-remote-defaults-v1` so later manual changes are never overwritten:
+  `babel-remote-defaults-v2` (v1 was the preview profile) so later manual changes are never overwritten:
   - view style **adaptive**;
   - image quality **balanced**;
   - trackpad speed **140** (from 100);
   - target **60 fps**;
-  - **show remote cursor** and **show my cursor** enabled.
+  - **show remote cursor** and **show my cursor** enabled;
+  - local `touch-mode='Y'` and `show-virtual-mouse='Y'` written explicitly before the handshake
+    (RustDesk startup otherwise writes `touch-mode='N'` before the fallback could see it).
 
 This directly reverses the official app's saved direct-peer profile (`original` / `low` / 30 fps / cursor
-off). Change any of them in-session with the display/quality controls if you prefer something else.
+off). Change any of them from the session overflow → Display settings if you prefer something else.
 
 ### 4. Session HUD, larger keys, direct clipboard
 
-The iOS session toolbar (`remote_page.dart`) is now a compact ink/amber HUD with tooltips and horizontal
-scrolling on narrow phones. It keeps close, display, keyboard, pointer options, chat, overflow, collapse.
-Two additions:
+The iOS session (`remote_page.dart`) uses warm ink letterbox `#0F0C0A` and a 64pt matte HUD `#14110E`.
+The toolbar hierarchy is now:
 
-- **Paste button**: reads the iPhone clipboard and sends it to the remote cursor via
-  `sessionInputString`, no need to open ⋯ → "Send clipboard keystrokes".
-- **Touch/pointer button** in the toolbar opens the gesture/pointer sheet as before.
+- **At most three direct primaries + overflow:** pointer/touch mode, keyboard, clipboard paste, then `…`.
+- Inactive icons are neutral warm grey. Only the active mode gets an amber filled pill: Touch mode is lit
+  by default; the keyboard button lights while the soft keyboard is open. Clipboard paste stays neutral.
+- **Pointer button** opens the gesture/pointer sheet (touch vs mouse, virtual-pointer controls).
+- **Paste button** reads the iPhone clipboard and sends it to the remote cursor via `sessionInputString`.
+- **Disconnect** is separated on the left, neutral, and asks `Disconnect from Babel?` with Stay /
+  Disconnect confirmation before closing.
+- **`…` overflow** now includes `Fit width`, `Fit desktop`, `Actual size (100%)`, Chat, Display settings
+  (view/quality/codec/cursors/lock canvas/audio/privacy), Reset canvas and RustDesk's normal controls.
+  Fit width uses the custom scale percent computed from canvas width ÷ remote display width; Fit desktop
+  uses adaptive; Actual size uses original/100%.
+- Adaptive already chooses `min(canvasWidth/displayWidth, canvasHeight/displayHeight)`, so on a portrait
+  phone with a landscape desktop the first-run default is width-limited (fit-width automatically).
+- Collapse chevron remains on the right; the expand FAB uses amber `#E8A24A` / ink `#1E1508`.
 
 The modifier key rail (`_KeyHelpToolsState`) is now:
 
 - a thumb-reachable floating rail above the session HUD instead of a tiny wrapped block at the top;
 - horizontally scrollable, with 44pt-high chips and 14px type;
-- active keys in amber with dark ink text; other keys on deep blue-green;
+- active keys in amber with dark ink text; other keys on warm raised ink `#1E1914`;
 - includes **Ctrl/Alt/Shift/Win, Fn, Esc, Tab, Home, End, Ins, Del, PgUp, PgDn, arrows, Enter** and
   shortcuts **A/C/V/X/Z/S** (Cmd variants on macOS peers);
 - pin icon still pins it; **More** toggles the extended keys. Gesture/pointer sheet uses the same HUD palette
@@ -116,9 +136,9 @@ modified client. Only the CI `BabelRemote-unsigned.ipa` is the deliverable.
 ## First-run checklist
 
 1. Confirm Tailscale on the iPhone is connected.
-2. Open Babel Remote → **Set up & connect**.
+2. Open Babel Remote and tap **Connect to Babel**.
 3. Enter Babel's RustDesk permanent password; leave **Remember password** checked.
-4. Disconnect/return home; the button should now read **Connect to Babel**.
+4. Disconnect/return home; the quiet line should now read **Password saved on this iPhone**.
 5. On later launches one tap goes straight to the session.
 
 If the PC's direct port or Tailscale address changes, rebuild with the `--dart-define` flags above (or edit
